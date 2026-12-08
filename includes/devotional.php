@@ -4,10 +4,45 @@ declare(strict_types=1);
 function daily_bible_verse(): array
 {
     $today = date('Y-m-d');
+    $references = [
+        'Psalms 23:1',
+        'Psalms 34:8',
+        'Psalms 37:4',
+        'Psalms 46:1',
+        'Psalms 46:10',
+        'Psalms 55:22',
+        'Psalms 91:1',
+        'Psalms 121:1',
+        'Proverbs 3:5',
+        'Proverbs 3:6',
+        'Isaiah 40:31',
+        'Isaiah 41:10',
+        'Jeremiah 29:11',
+        'Matthew 5:14',
+        'Matthew 6:33',
+        'Matthew 11:28',
+        'John 3:16',
+        'John 14:27',
+        'Romans 8:28',
+        'Romans 12:2',
+        '1 Corinthians 13:4',
+        '2 Corinthians 5:7',
+        'Galatians 5:22',
+        'Ephesians 2:10',
+        'Philippians 4:6',
+        'Philippians 4:13',
+        '2 Timothy 1:7',
+        'Hebrews 11:1',
+        '1 John 4:19',
+        'Joshua 1:9',
+    ];
+    $dayOfYear = (int) date('z');
+    $selectedReference = $references[$dayOfYear % count($references)];
+
     $stmt = db()->prepare('SELECT reference, verse_text FROM daily_verses WHERE verse_date = ?');
     $stmt->execute([$today]);
     $verse = $stmt->fetch();
-    if ($verse) {
+    if ($verse && strcasecmp((string) $verse['reference'], $selectedReference) === 0) {
         return $verse;
     }
 
@@ -15,7 +50,8 @@ function daily_bible_verse(): array
         throw new RuntimeException('The daily Bible verse service is unavailable.');
     }
 
-    $curl = curl_init('https://bible-api.com/data/kjv/random');
+    $url = 'https://bible-api.com/' . rawurlencode($selectedReference) . '?translation=kjv';
+    $curl = curl_init($url);
     curl_setopt_array($curl, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 5,
@@ -41,20 +77,24 @@ function daily_bible_verse(): array
         throw new RuntimeException('The daily Bible verse service returned an invalid response.');
     }
 
-    $randomVerse = $data['random_verse'] ?? null;
     if (
-        !is_array($randomVerse)
-        || !isset($randomVerse['book'], $randomVerse['chapter'], $randomVerse['verse'], $randomVerse['text'])
+        !isset($data['reference'], $data['text'], $data['translation_id'])
+        || $data['translation_id'] !== 'kjv'
     ) {
         throw new RuntimeException('The daily Bible verse service returned incomplete verse data.');
     }
 
-    $reference = $randomVerse['book'] . ' ' . $randomVerse['chapter'] . ':' . $randomVerse['verse'];
     $stmt = db()->prepare(
-        'INSERT IGNORE INTO daily_verses (verse_date, reference, verse_text, translation)
-         VALUES (?, ?, ?, ?)'
+        'INSERT INTO daily_verses (verse_date, reference, verse_text, translation)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE reference = VALUES(reference), verse_text = VALUES(verse_text), translation = VALUES(translation), fetched_at = CURRENT_TIMESTAMP'
     );
-    $stmt->execute([$today, $reference, trim((string) $randomVerse['text']), 'King James Version']);
+    $stmt->execute([
+        $today,
+        (string) $data['reference'],
+        trim((string) $data['text']),
+        (string) ($data['translation_name'] ?? 'King James Version'),
+    ]);
 
     $stmt = db()->prepare('SELECT reference, verse_text FROM daily_verses WHERE verse_date = ?');
     $stmt->execute([$today]);

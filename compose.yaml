@@ -1,0 +1,6 @@
+services:
+  uicnew:
+    image: uicnew
+    build:
+      context: .
+      dockerfile: ./Dockerfile

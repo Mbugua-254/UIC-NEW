@@ -788,6 +788,11 @@ th {
   color: var(--muted);
   font-size: 0.75rem;
 }
+.admin-message-text {
+  max-width: 420px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .honeypot {
   position: absolute;
   left: -10000px;

@@ -64,6 +64,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = db()->prepare('DELETE FROM daily_devotions WHERE devotion_date = ?');
         $stmt->execute([$date]);
         $message = 'Daily devotion deleted.';
+    } elseif ($action === 'delete_community_post') {
+        $postId = (int) ($_POST['post_id'] ?? 0);
+        if ($postId > 0) {
+            $stmt = db()->prepare('DELETE FROM community_posts WHERE id = ?');
+            $stmt->execute([$postId]);
+            $message = 'Community message deleted.';
+        }
     }
 }
 
@@ -88,6 +95,10 @@ $devotions = db()->query(
     'SELECT devotion_date, title FROM daily_devotions
      WHERE devotion_date >= CURDATE() - INTERVAL 14 DAY
      ORDER BY devotion_date ASC LIMIT 30'
+)->fetchAll();
+$communityPosts = db()->query(
+    'SELECT id, display_name, message_type, message_text, created_at
+     FROM community_posts ORDER BY created_at DESC LIMIT 50'
 )->fetchAll();
 ?>
 <!doctype html>
@@ -222,6 +233,48 @@ $devotions = db()->query(
                                                 <input type="hidden" name="action" value="delete_devotion">
                                                 <input type="hidden" name="devotion_date" value="<?= e($devotion['devotion_date']) ?>">
                                                 <button type="submit" class="text-button delete-button" onclick="return confirm('Delete this daily devotion?')">Delete</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel devotion-admin-panel" id="community-messages">
+                <div class="panel-heading">
+                    <p class="eyebrow">COMMUNITY</p>
+                    <h2>Recent public messages</h2>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Author</th>
+                                <th>Type</th>
+                                <th>Message</th>
+                                <th>Date</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (!$communityPosts): ?>
+                                <tr><td colspan="5">No community messages yet.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($communityPosts as $post): ?>
+                                    <tr>
+                                        <td><?= e($post['display_name']) ?></td>
+                                        <td><?= $post['message_type'] === 'bible_verse' ? 'Bible verse' : 'Encouragement' ?></td>
+                                        <td class="admin-message-text"><?= e($post['message_text']) ?></td>
+                                        <td><?= e(date('d M Y, g:i A', strtotime($post['created_at']))) ?></td>
+                                        <td>
+                                            <form method="post">
+                                                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                                                <input type="hidden" name="action" value="delete_community_post">
+                                                <input type="hidden" name="post_id" value="<?= (int) $post['id'] ?>">
+                                                <button type="submit" class="text-button delete-button" onclick="return confirm('Remove this public message?')">Delete</button>
                                             </form>
                                         </td>
                                     </tr>

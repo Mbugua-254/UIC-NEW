@@ -21,7 +21,7 @@ This is the first implementation foundation for the UIC event-management platfor
 ## Local setup with XAMPP
 1. Copy the `uic` folder into `C:\xampp\htdocs\`.
 2. Start Apache and MySQL in XAMPP.
-3. Open phpMyAdmin and create a database named `uic_events`.
+3. Open phpMyAdmin and create and select a database named `uic_events`.
 4. Import `database/uic.sql`.
 5. Copy `.env.example` to `.env` and set the database values.
 6. Visit `http://localhost/uic/install/create-admin.php` once to create the first administrator.
@@ -29,6 +29,22 @@ This is the first implementation foundation for the UIC event-management platfor
 8. Visit `http://localhost/uic/admin/login.php`.
 
 For an existing installation, import the relevant SQL file from `database/migrations/` to add new feature tables.
+
+## Deploying on Render
+
+This PHP app is configured as a Docker web service. It requires a MySQL-compatible database; Render's managed PostgreSQL is not compatible with this project's MySQL schema and queries.
+
+1. Push this project to a GitHub repository and connect that repository to Render.
+2. Create a MySQL 8 database. You can use an external MySQL provider or deploy Render's [MySQL template](https://render.com/docs/deploy-mysql). If you deploy MySQL on Render, keep the database and web service in the same region and use its internal hostname.
+3. Create a Blueprint from the repository's `render.yaml`, or create a Docker web service using the included `Dockerfile`. The Blueprint configures a paid Starter service and a persistent disk for uploaded images.
+4. Set `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASS` to the MySQL connection details in the Render dashboard. Keep credentials in Render environment variables; never commit `.env`.
+5. In the web service's Shell, import the initial schema with `MYSQL_PWD="$DB_PASS" mysql --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" "$DB_NAME" < /var/www/html/database/uic.sql`. For an existing database, import only the required files from `database/migrations/`.
+6. Open the deployed site and create the first administrator at `/install/create-admin.php`. Enter the generated `ADMIN_SETUP_TOKEN` from the Render dashboard. The setup page disables itself after the first administrator is created.
+
+The persistent disk is mounted at `assets/uploads`, so event and gallery uploads survive redeploys. Render disks require a paid web service and keep the service to one instance. The deployment uses Render's default web port, `10000`.
+
+Paid checkout currently uses Paywave Express, not Daraja. Add the Paywave credentials as private Render environment variables if paid checkout is needed. The local `.env` file and existing local database are not uploaded automatically.
+Files in the local `assets/uploads` folder are excluded from the Docker image; transfer any existing uploads to the Render disk separately.
 
 ## Important security notes
 - Do not upload `.env` to a public repository or expose it through the web server.
