@@ -28,6 +28,8 @@ This is the first implementation foundation for the UIC event-management platfor
 7. Delete `install/create-admin.php` immediately after the admin account is created.
 8. Visit `http://localhost/uic/admin/login.php`.
 
+For an existing installation, import the relevant SQL file from `database/migrations/` to add new feature tables.
+
 ## Important security notes
 - Do not upload `.env` to a public repository or expose it through the web server.
 - Do not put Paywave API credentials in JavaScript or HTML.
@@ -38,6 +40,8 @@ This is the first implementation foundation for the UIC event-management platfor
 
 ## Current status
 Public ticket checkout is available at `checkout.php?event=<event-id>`. Customers can select ticket types, submit their details, pay using an M-Pesa STK Push, and retrieve issued ticket codes from their order page.
+
+The public homepage also includes an account-free community board for encouragement and Bible-verse posts. The daily KJV verse is fetched from Bible API and cached by date; administrators write and schedule the accompanying devotion in Admin → Settings.
 
 Paid checkout requires valid `PAYWAVE_API_KEY` and `PAYWAVE_EMAIL` values in the private `.env` file. Payments are confirmed by a server-side transaction-status request; tickets are not issued based only on the browser redirect or payment prompt.
 

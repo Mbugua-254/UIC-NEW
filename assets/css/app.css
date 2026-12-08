@@ -675,6 +675,126 @@ th {
   font-weight: 700;
   color: var(--green);
 }
+.daily-devotion-section,
+.community-section {
+  margin: 0 0 70px;
+}
+.verse-card,
+.devotion-card {
+  padding: 28px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.verse-card {
+  border-left: 5px solid var(--gold);
+}
+.verse-card blockquote {
+  margin: 0;
+  font-family: "Playfair Display", serif;
+  font-size: clamp(1.3rem, 3vw, 2rem);
+  line-height: 1.55;
+}
+.verse-card > p {
+  margin: 20px 0 12px;
+  font-weight: 700;
+}
+.verse-card > p span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.verse-card .muted-link {
+  font-size: 0.78rem;
+}
+.devotion-card {
+  margin-top: 16px;
+  background: #eae9e1;
+}
+.devotion-card h3 {
+  font-family: "Playfair Display", serif;
+  font-size: 1.6rem;
+  margin: 8px 0;
+}
+.devotion-card > p:last-child {
+  color: #56666b;
+  line-height: 1.8;
+}
+.community-grid {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.8fr) minmax(0, 1.2fr);
+  gap: 22px;
+  align-items: start;
+}
+.community-form {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.community-form label {
+  display: grid;
+  gap: 7px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.community-form input,
+.community-form select,
+.community-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+.community-form textarea {
+  resize: vertical;
+}
+.community-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.community-posts {
+  display: grid;
+  gap: 12px;
+}
+.community-post {
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.community-post-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.community-post-meta span {
+  padding: 5px 9px;
+  background: #e3eee8;
+  color: var(--green);
+  border-radius: 20px;
+  font-size: 0.72rem;
+}
+.community-post > p {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.community-post time {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 @media (max-width: 800px) {
   .hero-mark {
     display: none;
@@ -703,10 +823,16 @@ th {
   }
   .public-nav {
     padding: 0 20px;
+    height: auto;
+    min-height: 76px;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .public-nav div {
     gap: 13px;
     font-size: 0.8rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
   footer {
     gap: 12px;
@@ -743,5 +869,8 @@ th {
   .issued-ticket {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .community-grid {
+    grid-template-columns: 1fr;
   }
 }

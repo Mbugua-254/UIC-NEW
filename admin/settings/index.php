@@ -8,25 +8,63 @@ $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
-    $allowedKeys = [
-        'site_name',
-        'contact_email',
-        'contact_phone',
-        'public_address',
-        'social_facebook',
-        'social_instagram',
-        'payment_currency',
-    ];
+    $action = (string) ($_POST['action'] ?? 'save_settings');
 
-    $stmt = db()->prepare(
-        'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
-    );
+    if ($action === 'save_settings') {
+        $allowedKeys = [
+            'site_name',
+            'contact_email',
+            'contact_phone',
+            'public_address',
+            'social_facebook',
+            'social_instagram',
+            'payment_currency',
+        ];
 
-    foreach ($allowedKeys as $key) {
-        $stmt->execute([$key, trim((string) ($_POST[$key] ?? ''))]);
+        $stmt = db()->prepare(
+            'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+        );
+
+        foreach ($allowedKeys as $key) {
+            $stmt->execute([$key, trim((string) ($_POST[$key] ?? ''))]);
+        }
+        $message = 'Settings saved.';
+    } elseif ($action === 'save_devotion') {
+        $date = (string) ($_POST['devotion_date'] ?? '');
+        $dateParts = explode('-', $date);
+        $title = trim((string) ($_POST['devotion_title'] ?? ''));
+        $text = trim((string) ($_POST['devotion_text'] ?? ''));
+
+        if (
+            count($dateParts) !== 3
+            || !checkdate((int) ($dateParts[1] ?? 0), (int) ($dateParts[2] ?? 0), (int) ($dateParts[0] ?? 0))
+            || $title === ''
+            || strlen($title) > 180
+            || $text === ''
+            || strlen($text) > 10000
+        ) {
+            $error = 'Enter a valid date, title, and devotional text (up to 10,000 characters).';
+        } else {
+            $stmt = db()->prepare(
+                'INSERT INTO daily_devotions (devotion_date, title, devotion_text, created_by)
+                 VALUES (?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE title = VALUES(title), devotion_text = VALUES(devotion_text), created_by = VALUES(created_by)'
+            );
+            $stmt->execute([
+                $date,
+                $title,
+                $text,
+                (int) ($_SESSION['admin_id'] ?? 0) ?: null,
+            ]);
+            $message = 'Daily devotion saved.';
+        }
+    } elseif ($action === 'delete_devotion') {
+        $date = (string) ($_POST['devotion_date'] ?? '');
+        $stmt = db()->prepare('DELETE FROM daily_devotions WHERE devotion_date = ?');
+        $stmt->execute([$date]);
+        $message = 'Daily devotion deleted.';
     }
-    $message = 'Settings saved.';
 }
 
 $settingRows = db()->query('SELECT setting_key, setting_value FROM settings')->fetchAll();
@@ -34,6 +72,23 @@ $settings = [];
 foreach ($settingRows as $row) {
     $settings[$row['setting_key']] = $row['setting_value'];
 }
+
+$devotionDate = (string) ($_GET['edit_devotion'] ?? date('Y-m-d'));
+$dateParts = explode('-', $devotionDate);
+if (
+    count($dateParts) !== 3
+    || !checkdate((int) ($dateParts[1] ?? 0), (int) ($dateParts[2] ?? 0), (int) ($dateParts[0] ?? 0))
+) {
+    $devotionDate = date('Y-m-d');
+}
+$stmt = db()->prepare('SELECT * FROM daily_devotions WHERE devotion_date = ?');
+$stmt->execute([$devotionDate]);
+$selectedDevotion = $stmt->fetch() ?: null;
+$devotions = db()->query(
+    'SELECT devotion_date, title FROM daily_devotions
+     WHERE devotion_date >= CURDATE() - INTERVAL 14 DAY
+     ORDER BY devotion_date ASC LIMIT 30'
+)->fetchAll();
 ?>
 <!doctype html>
 <html lang="en">
@@ -71,6 +126,9 @@ foreach ($settingRows as $row) {
             <?php if ($message): ?>
                 <p class="alert success-alert"><?= e($message) ?></p>
             <?php endif; ?>
+            <?php if ($error): ?>
+                <p class="alert"><?= e($error) ?></p>
+            <?php endif; ?>
 
             <section class="panel">
                 <div class="panel-heading">
@@ -79,6 +137,7 @@ foreach ($settingRows as $row) {
                 </div>
                 <form method="post" class="settings-form">
                     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                    <input type="hidden" name="action" value="save_settings">
                     <div class="form-grid">
                         <label>
                             Site name
@@ -113,6 +172,64 @@ foreach ($settingRows as $row) {
                     </div>
                     <button class="button" type="submit">Save settings</button>
                 </form>
+            </section>
+
+            <section class="panel devotion-admin-panel" id="devotions">
+                <div class="panel-heading">
+                    <p class="eyebrow">DAILY CONTENT</p>
+                    <h2><?= $selectedDevotion ? 'Edit daily devotion' : 'Write daily devotion' ?></h2>
+                </div>
+                <p class="intro">The King James Version verse loads automatically each day. Write and schedule the accompanying devotion here.</p>
+                <form method="post" class="settings-form">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                    <input type="hidden" name="action" value="save_devotion">
+                    <label>
+                        Date
+                        <input type="date" name="devotion_date" value="<?= e($devotionDate) ?>" required>
+                    </label>
+                    <label>
+                        Devotion title
+                        <input type="text" name="devotion_title" maxlength="180" value="<?= e($selectedDevotion['title'] ?? '') ?>" required>
+                    </label>
+                    <label>
+                        Devotion
+                        <textarea name="devotion_text" rows="7" maxlength="10000" required><?= e($selectedDevotion['devotion_text'] ?? '') ?></textarea>
+                    </label>
+                    <button class="button" type="submit">Save devotion</button>
+                </form>
+
+                <div class="table-wrap devotion-list">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Devotion</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php if (!$devotions): ?>
+                                <tr><td colspan="3">No daily devotions scheduled yet.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($devotions as $devotion): ?>
+                                    <tr>
+                                        <td><?= e(date('d M Y', strtotime($devotion['devotion_date']))) ?></td>
+                                        <td><?= e($devotion['title']) ?></td>
+                                        <td>
+                                            <a class="text-button" href="?edit_devotion=<?= e($devotion['devotion_date']) ?>#devotions">Edit</a>
+                                            <form method="post" class="inline-delete">
+                                                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                                                <input type="hidden" name="action" value="delete_devotion">
+                                                <input type="hidden" name="devotion_date" value="<?= e($devotion['devotion_date']) ?>">
+                                                <button type="submit" class="text-button delete-button" onclick="return confirm('Delete this daily devotion?')">Delete</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
             </section>
         </main>
     </div>
